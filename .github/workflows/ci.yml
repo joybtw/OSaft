@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: Credentials / Secrets finden
+  # ---------------------------------------------------------------------------
+  secret-scan:
+    name: Secret-Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Repository auschecken (volle Historie)
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks ausführen
+        uses: gitleaks/gitleaks-action@v2
+        #env:
+          #GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Nur nötig, wenn das Repo einer GitHub-ORGANISATION gehört:
+          # GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Statische Code-Analyse für C# (Sicherheit + Codequalität)
+  # build-mode "none": analysiert den Quellcode ohne Build. Das ist hier nötig,
+  # weil COSMOS-Projekte das lokal installierte COSMOS User Kit zum Bauen brauchen.
+  # ---------------------------------------------------------------------------
+  codeql:
+    name: Code-Analyse (CodeQL, C#)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v6
+
+      - name: CodeQL initialisieren
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-and-quality
+
+      - name: CodeQL-Analyse durchführen
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:csharp"
