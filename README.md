@@ -1,6 +1,8 @@
 <h1>OSaft - OperatingSystem: All for Techies</h1>
 
-[![CI](https://github.com/lumu05/OSaft/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/lumu05/OSaft/actions/workflows/ci.yml)
+[![CI lumu05/OSaft](https://github.com/lumu05/OSaft/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/lumu05/OSaft/actions/workflows/ci.yml)
+
+[![CI joybtw/OSaft](https://github.com/joybtw/OSaft/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/joybtw/OSaft/actions/workflows/ci.yml)
 
 Dieses Betriebssystem entsteht im Rahmen der Lehrveranstaltung "Betriebssysteme" im Studium "Praktische Informatik" an der Dualen Hochschule Gera-Eisenach (DHGE). <br>
 Umgesetzt wird dieses mit dem COSMOS-Framework für C#.
