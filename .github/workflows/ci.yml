@@ -6,35 +6,42 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Laufende Durchläufe desselben Branches/PRs werden abgebrochen, wenn neu gepusht wird
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Minimale Rechte als Standard; einzelne Jobs erweitern nur bei Bedarf
 permissions:
   contents: read
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Job 1: Credentials / Secrets finden
+  # Job 1: Credentials / Secrets in der gesamten Git-Historie finden
+  # Das Gitleaks-Programm wird direkt ausgeführt (ohne die Gitleaks-Action),
+  # damit weder ein Token noch eine Lizenz nötig ist und es auch bei
+  # Pull Requests aus Forks funktioniert.
   # ---------------------------------------------------------------------------
   secret-scan:
     name: Secret-Scan (Gitleaks)
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - name: Repository auschecken (volle Historie)
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
+      - name: Gitleaks installieren
+        run: |
+          VERSION=8.24.3
+          curl -sSfL "https://github.com/zricethezav/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gitleaks" version
+
       - name: Gitleaks ausführen
-        uses: gitleaks/gitleaks-action@v2
-        #env:
-          #GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Nur nötig, wenn das Repo einer GitHub-ORGANISATION gehört:
-          # GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+        run: '"$RUNNER_TEMP/gitleaks" git --redact -v .'
 
   # ---------------------------------------------------------------------------
   # Job 2: Statische Code-Analyse für C# (Sicherheit + Codequalität)
