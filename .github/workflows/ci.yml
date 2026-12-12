@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+# Laufende Durchläufe desselben Branches/PRs werden abgebrochen, wenn neu gepusht wird
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Minimale Rechte als Standard; einzelne Jobs erweitern nur bei Bedarf
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: Credentials / Secrets in der gesamten Git-Historie finden
+  # Das Gitleaks-Programm wird direkt ausgeführt (ohne die Gitleaks-Action),
+  # damit weder ein Token noch eine Lizenz nötig ist und es auch bei
+  # Pull Requests aus Forks funktioniert.
+  # ---------------------------------------------------------------------------
+  secret-scan:
+    name: Secret-Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Repository auschecken (volle Historie)
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks installieren
+        run: |
+          VERSION=8.24.3
+          curl -sSfL "https://github.com/zricethezav/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Gitleaks ausführen
+        run: '"$RUNNER_TEMP/gitleaks" git --redact -v .'
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Statische Code-Analyse für C# (Sicherheit + Codequalität)
+  # build-mode "none": analysiert den Quellcode ohne Build. Das ist hier nötig,
+  # weil COSMOS-Projekte das lokal installierte COSMOS User Kit zum Bauen brauchen.
+  # ---------------------------------------------------------------------------
+  codeql:
+    name: Code-Analyse (CodeQL, C#)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v6
+
+      - name: CodeQL initialisieren
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-and-quality
+
+      - name: CodeQL-Analyse durchführen
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:csharp"
